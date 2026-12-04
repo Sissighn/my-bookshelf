@@ -1,66 +1,57 @@
-import { useEffect, useRef, useState } from "react";
-import { coverUrl, spineColor, spineSize, truncate } from "../lib/spine";
-import { acquireCoverSlot } from "../lib/coverQueue";
+import { spineColor, spineSize, truncate } from "../lib/spine";
+import useBookCover from "../lib/useBookCover";
 
 const SPINE_CURVE =
   "linear-gradient(90deg, rgba(12,10,8,0.4) 0%, rgba(12,10,8,0.08) 14%, rgba(12,10,8,0) 40%, rgba(12,10,8,0) 62%, rgba(12,10,8,0.14) 86%, rgba(12,10,8,0.46) 100%)";
+
+function positionHoverCard({ currentTarget }) {
+  const card = currentTarget.querySelector('[data-book-hover-card]');
+  if (!card?.offsetWidth) return;
+  const { left, width } = currentTarget.getBoundingClientRect();
+  const margin = card.offsetWidth / 2 + 8;
+  const center = Math.min(Math.max(left + width / 2, margin), document.documentElement.clientWidth - margin);
+  card.style.left = `${center - left}px`;
+}
 
 export default function BookSpine({
   book,
   onSelect,
   index,
-  rowHeight,
-  boardHeight,
+  drag,
+  moving,
+  dropSide,
 }) {
-  const [coverLoaded, setCoverLoaded] = useState(false);
-  const [coverFailed, setCoverFailed] = useState(false);
-  const [src, setSrc] = useState(null);
-
+  const coverFacing = book.coverFacing === true;
+  const src = useBookCover(book, coverFacing ? "L" : "M");
   const size = spineSize(book);
   const color = spineColor(book.title + book.author);
-  const url = coverUrl(book.isbn, "M");
-  const showCover = coverLoaded && !coverFailed;
-
-  const releaseSlot = useRef(null);
-  const settle = () => {
-    releaseSlot.current?.();
-    releaseSlot.current = null;
-  };
-
-  useEffect(() => {
-    if (!url) return undefined;
-    let cancelled = false;
-
-    acquireCoverSlot().then((release) => {
-      if (cancelled) {
-        release();
-        return;
-      }
-      releaseSlot.current = release;
-      setSrc(url);
-    });
-
-    return () => {
-      cancelled = true;
-      settle();
-    };
-  }, [url]);
+  const width = coverFacing ? Math.round(size.height * 0.68) : size.width;
 
   const titleText = truncate(book.title, size.height > 230 ? 34 : 28);
 
   return (
     <div
-      style={{ height: rowHeight, paddingBottom: boardHeight }}
-      className="group relative flex shrink-0 items-end"
+      data-shelf-item={book.id}
+      data-book-facing={coverFacing ? "cover" : "spine"}
+      onPointerEnter={positionHoverCard}
+      onFocus={positionHoverCard}
+      onDragOver={drag?.onDragOver}
+      onDragLeave={drag?.onDragLeave}
+      onDrop={drag?.onDrop}
+      className="shelf-cell group relative flex shrink-0 items-end"
     >
       <button
         type="button"
         onClick={() => onSelect(book)}
         aria-label={`${book.title} by ${book.author}`}
+        aria-pressed={drag ? moving : undefined}
+        draggable={Boolean(drag)}
+        onDragStart={drag?.onDragStart}
+        onDragEnd={drag?.onDragEnd}
         style={{
-          width: size.width,
-          height: size.height,
-          transform: `rotate(${size.tilt}deg)`,
+          width: `calc(${width}px * var(--shelf-scale))`,
+          height: `calc(${size.height}px * var(--shelf-scale))`,
+          transform: `rotate(${coverFacing ? 0 : size.tilt}deg)`,
           backgroundColor: color.base,
           transitionDelay: `${Math.min(index, 40) * 8}ms`,
         }}
@@ -69,6 +60,8 @@ export default function BookSpine({
                    transition-[transform,box-shadow] duration-300 ease-out
                    hover:-translate-y-3 hover:rotate-0
                    hover:shadow-[0_2px_4px_rgba(28,26,23,0.3),0_18px_26px_-12px_rgba(28,26,23,0.5)]
+                   [&[draggable=true]]:cursor-grab aria-pressed:-translate-y-3 aria-pressed:ring-2
+                   aria-pressed:ring-ink aria-pressed:ring-offset-2
                    focus:outline-none focus-visible:-translate-y-3
                    focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2
                    focus-visible:ring-offset-paper"
@@ -81,48 +74,55 @@ export default function BookSpine({
           }}
         />
 
-        {src && !coverFailed && (
+        {src && (
           <img
+            key={src}
             src={src}
             alt=""
+            draggable={false}
             decoding="async"
-            onLoad={() => {
-              setCoverLoaded(true);
-              settle();
-            }}
-            onError={() => {
-              setCoverFailed(true);
-              settle();
-            }}
-            className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-out"
-            style={{ objectPosition: "25% center", opacity: coverLoaded ? 1 : 0 }}
+            className={`absolute inset-0 h-full w-full animate-[fade-in_0.7s_ease-out_both]
+              ${coverFacing ? "object-contain" : "object-cover object-[25%_center]"}`}
           />
         )}
 
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 6%, rgba(0,0,0,0) 92%, rgba(0,0,0,0.28) 100%)",
-          }}
-        />
+        {!coverFacing && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 6%, rgba(0,0,0,0) 92%, rgba(0,0,0,0.28) 100%)",
+              }}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ background: SPINE_CURVE }}
+            />
+          </>
+        )}
 
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{ background: SPINE_CURVE }}
-        />
+        {coverFacing && !src && (
+          <span
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 py-4 text-center"
+            style={{ color: color.ink }}
+          >
+            <span className="line-clamp-5 w-full text-base font-semibold leading-tight wrap-anywhere md:text-lg">{book.title}</span>
+            <span className="label-caps line-clamp-2 w-full leading-snug wrap-anywhere">{book.author}</span>
+          </span>
+        )}
 
-        {!showCover && (
+        {!coverFacing && !src && (
           <span
             className="absolute inset-0 flex items-center justify-center px-0.75 py-3
                        transition-opacity duration-700"
-            style={{ color: color.ink, opacity: src && !coverFailed ? 0 : 1 }}
+            style={{ color: color.ink }}
           >
             <span
               className="text-vertical rotate-180 truncate font-serif leading-none tracking-wide"
-              style={{ fontSize: Math.max(10, Math.min(14, size.width * 0.3)) }}
+              style={{ fontSize: `max(9px, calc(${Math.max(10, Math.min(14, size.width * 0.3))}px * var(--shelf-scale)))` }}
             >
               {titleText}
             </span>
@@ -130,7 +130,14 @@ export default function BookSpine({
         )}
       </button>
 
-      <HoverCard book={book} />
+      {dropSide && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-3 bottom-3 z-10 w-0.5 bg-ink
+            ${dropSide === "before" ? "-left-px" : "-right-px"}`}
+        />
+      )}
+      {!drag && <HoverCard book={book} />}
     </div>
   );
 }
@@ -143,6 +150,7 @@ function HoverCard({ book }) {
 
   return (
     <div
+      data-book-hover-card
       aria-hidden="true"
       className="pointer-events-none absolute bottom-[calc(100%+18px)] left-1/2 z-20 hidden
                  w-56 -translate-x-1/2 translate-y-1 border border-ink/8 bg-paper/95
