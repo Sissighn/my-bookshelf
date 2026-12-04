@@ -46,6 +46,7 @@ function normalizeRow(row, index) {
     title,
     author: cleanText(row['Author']) || 'Unknown',
     isbn: isbn13 || isbn,
+    alternateIsbn: isbn13 && isbn !== isbn13 ? isbn : '',
     myRating: toNumber(row['My Rating']),
     averageRating: toNumber(row['Average Rating']),
     exclusiveShelf,
