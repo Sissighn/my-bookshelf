@@ -1,6 +1,6 @@
 export default function SearchBar({ value, onChange }) {
   return (
-    <div className="mx-auto w-full max-w-2xl px-6">
+    <div className="mx-auto w-full max-w-2xl px-4 md:px-6">
       <div className="relative border-b border-ink/15 transition-colors duration-300 focus-within:border-ink/45">
         <input
           type="search"
@@ -8,9 +8,9 @@ export default function SearchBar({ value, onChange }) {
           onChange={(e) => onChange(e.target.value)}
           placeholder="What are you looking for?"
           aria-label="Search by title or author"
-          className="w-full appearance-none bg-transparent py-4 pr-10 text-center
-                     font-serif text-2xl font-light italic text-ink
-                     placeholder:text-ink-faint focus:outline-none md:text-3xl
+          className="w-full appearance-none bg-transparent py-2.5 pr-9 pl-9 text-center
+                     font-serif text-xl font-light italic text-ink
+                     placeholder:text-ink-faint focus:outline-none md:py-4 md:pr-10 md:pl-0 md:text-3xl
                      [&::-webkit-search-cancel-button]:appearance-none"
         />
         {value && (

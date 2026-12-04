@@ -86,6 +86,51 @@ test('accepts a dropped Goodreads export and displays a readable cover when art 
   await expect(front.locator('img')).toHaveCount(0)
 })
 
+test('recovers covers after an ISBN rate limit and loads offscreen covers on scroll', async ({ page }) => {
+  const requested = []
+  await page.route((url) => url.hostname === 'covers.openlibrary.org' && url.pathname.includes('/isbn/9780000001234-'),
+    (route) => route.fulfill({ status: 403 }))
+  await page.route('https://openlibrary.org/search.json?**', (route) => {
+    const { searchParams } = new URL(route.request().url())
+    const title = searchParams.get('title')
+    requested.push(title)
+    const cover = { 'Fallback example': 901, 'Far down the shelf': 902 }[title]
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { docs: cover ? [
+      { title, author_name: ['Other author'], cover_i: 999 },
+      { title, author_name: ['Léa Writer'], cover_i: cover },
+    ] : [] } })
+  })
+  const shelf = [
+    { ...books[0], title: 'Fallback example', author: 'Lea Writer', isbn: '9780000001234' },
+    ...Array.from({ length: 180 }, (_, index) => ({ id: `plain-${index}`, title: `Book ${index}`, author: 'Unknown' })),
+    { ...books[1], title: 'Far down the shelf', author: 'Léa Writer' },
+  ]
+  await importFile(page, 'shelf.json', backup({ books: shelf }))
+  const firstCover = page.locator('[data-shelf-item="101"] img')
+  await expect(firstCover).toHaveAttribute('src', /\/b\/id\/901-M/)
+  expect(requested).not.toContain('Far down the shelf')
+  await page.locator('[data-shelf-item="202"]').scrollIntoViewIfNeeded()
+  await expect(page.locator('[data-shelf-item="202"] img')).toHaveAttribute('src', /\/b\/id\/902-M/)
+})
+
+test('records reading status and a half-star rating without reimporting on mobile or desktop', async ({ page }) => {
+  await importFile(page, 'reading.csv', csv.replace('read,fantasy', 'currently-reading,fantasy'))
+  const filters = page.getByRole('navigation', { name: 'Filter by shelf' })
+  await filters.getByRole('button', { name: 'Currently Reading' }).click()
+  await book(page, 'Piranesi').click()
+  const dialog = page.getByRole('dialog', { name: 'Piranesi' })
+  await dialog.getByLabel('Reading status').selectOption('read')
+  await dialog.getByLabel('My rating').selectOption('4.5')
+  await dialog.getByRole('button', { name: 'Save reading details' }).click()
+  await expect(dialog).toHaveCount(0)
+  await filters.getByRole('button', { name: 'Read', exact: true }).click()
+  await expect(book(page, 'Piranesi')).toBeVisible()
+  await page.reload()
+  await book(page, 'Piranesi').click()
+  await expect(dialog.getByLabel('Reading status')).toHaveValue('read')
+  await expect(dialog.getByLabel('My rating')).toHaveValue('4.5')
+})
+
 test('adds, edits and removes books and uses picked and uploaded covers', async ({ page }) => {
   await importBooks(page)
   await page.getByRole('button', { name: 'Add book' }).click()

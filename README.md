@@ -62,6 +62,9 @@ They use disposable shelves and accounts. On Linux, use `npx playwright install
 
 - **Add book** creates an entry directly. Click a book, then **Edit book**, to
   update its details, shelves, rating or notes, or remove it.
+- Open a book, change **Reading status** or **My rating**, and choose **Save
+  reading details**. With an account, these changes are saved to the same shelf
+  on your phone and Mac.
 - Open a book and choose **Show cover on shelf** to display the full front
   cover in its current spot. Choose **Show spine on shelf** to turn it back.
   The selection is saved per book and included in account sync and backups.
@@ -76,10 +79,10 @@ They use disposable shelves and accounts. On Linux, use `npx playwright install
   to place a transparent PNG or WebP of your own. Select a placed decoration
   to move or remove it. Decorations appear in the full shelf view and their
   placements and uploaded images are included in backups and account sync.
-- **Find cover** searches Open Library by title and author. **Upload cover**
-  takes priority over automatic ISBN matching and saves your image with the
-  book. The app resizes uploaded images to 640 pixels on the longest side
-  when needed.
+- Covers load as you scroll. If the ISBN image fails or the book has no ISBN,
+  the app tries a matching title and author in Open Library. **Find cover** lets
+  you pick an edition. **Upload cover** takes first priority and stores your
+  image with the book, resized to at most 640 pixels on its longest side.
 - **Download backup** exports your books, their order, selected cover references,
   and uploaded images to JSON. Open **Import CSV or backup** to restore a backup
   in another browser or account. A backup replaces the current shelf. The app
@@ -113,7 +116,7 @@ in My Bookshelf, or drag the file onto the page.
 Keep the `Book Id` column from the Goodreads export so the app can identify
 books across imports. Each CSV import appends only books with new IDs.
 Existing books keep their order, metadata, notes and covers. Update existing
-entries with **Edit book**. Books you remove from My Bookshelf stay removed
+entries directly in the book dialog. Books you remove from My Bookshelf stay removed
 when you import another CSV. A JSON backup also records those removals.
 
 ## Enable accounts
@@ -198,6 +201,34 @@ Serve the production build over HTTPS. The build includes a Content Security
 Policy and [Cloudflare response headers](public/_headers). If you use a host
 that ignores `_headers`, configure its response headers directly. A
 production build with missing account configuration displays a setup screen.
+
+### Automatic iPhone updates
+
+The [Pages workflow](.github/workflows/deploy-pages.yml) runs after pushes to
+`main`. It tests and builds the app, deploys to the existing
+`my-bookshelf-bxk.pages.dev` project and checks that the new build is live.
+You can run it again from **Actions → Deploy iPhone web app → Run workflow**.
+
+Set up the GitHub repository under **Settings → Secrets and variables → Actions**
+once for this workflow:
+
+| Tab | Name | Value |
+| --- | --- | --- |
+| Secrets | `CLOUDFLARE_API_TOKEN` | Cloudflare token with **Account → Cloudflare Pages → Edit**, limited to the account that owns the site. |
+| Secrets | `CLOUDFLARE_ACCOUNT_ID` | The ID of that Cloudflare account. |
+| Variables | `VITE_SUPABASE_URL` | The Supabase project URL already used by the app. |
+| Variables | `VITE_SUPABASE_PUBLISHABLE_KEY` | Its public `sb_publishable_` key. |
+| Variables | `VITE_TURNSTILE_SITE_KEY` | The public site key, if Turnstile is configured. |
+
+Cloudflare documents how to [create a Pages token and find the account ID](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+The build restores artwork and icons that are absent from a clean checkout
+from the existing site and checks their hashes before using them.
+
+The Home Screen app keeps the same address. After the first deployment of
+this workflow, close and reopen the app once to load the new version. Future
+builds load when the app is opened. An app still running in the background
+also checks when it returns to the foreground and reloads when editing and
+saving are complete.
 
 ## Use the Mac app
 

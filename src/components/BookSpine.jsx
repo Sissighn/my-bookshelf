@@ -22,7 +22,7 @@ export default function BookSpine({
   dropSide,
 }) {
   const coverFacing = book.coverFacing === true;
-  const src = useBookCover(book, coverFacing ? "L" : "M");
+  const { src, target, onError } = useBookCover(book, coverFacing ? "L" : "M", true);
   const size = spineSize(book);
   const color = spineColor(book.title + book.author);
   const width = coverFacing ? Math.round(size.height * 0.68) : size.width;
@@ -31,6 +31,7 @@ export default function BookSpine({
 
   return (
     <div
+      ref={target}
       data-shelf-item={book.id}
       data-book-facing={coverFacing ? "cover" : "spine"}
       onPointerEnter={positionHoverCard}
@@ -81,6 +82,7 @@ export default function BookSpine({
             alt=""
             draggable={false}
             decoding="async"
+            onError={onError}
             className={`absolute inset-0 h-full w-full animate-[fade-in_0.7s_ease-out_both]
               ${coverFacing ? "object-contain" : "object-cover object-[25%_center]"}`}
           />

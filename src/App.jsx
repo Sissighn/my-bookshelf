@@ -10,6 +10,7 @@ import { buildFilters, filterBooks, parseGoodreadsCsv } from './lib/goodreads'
 import { addGoodreadsBooks, exportBackup, moveShelfItem, parseBackup, removeFromLibrary, saveArrangement, shelfItems } from './lib/library'
 import { decorationAppearance } from './lib/decorations'
 import useDecoTouch from './lib/useDecoTouch'
+import useWebUpdate from './lib/useWebUpdate'
 import { loadLegacyLibrary, loadLibrary, saveLibrary } from './lib/storage'
 import { sampleBooks } from './data/sampleBooks'
 
@@ -21,6 +22,8 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
   const [library, setLibrary] = useState(null)
   const currentLibrary = useRef(null)
   const initialLoad = useRef(null)
+  const pendingSave = useRef(null)
+  const [saving, setSaving] = useState(false)
   const [ready, setReady] = useState(false)
   const [query, setQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState('all')
@@ -65,18 +68,24 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
   const commit = useCallback((next) => {
     currentLibrary.current = next
     setLibrary(next)
-    storage.save(next).then(() => {
+    const write = storage.save(next)
+    pendingSave.current = write
+    setSaving(true)
+    write.then(() => {
       if (currentLibrary.current === next) setStorageError(null)
     }).catch((error) => {
       if (currentLibrary.current !== next) return
       if (error?.name === 'ShelfConflictError') setStorageError(error.message)
       else if (cloud) setStorageError('Could not save your shelf to your account. Retry or download a backup.')
       else setStorageError(STORAGE_ERROR)
+    }).finally(() => {
+      if (pendingSave.current === write) setSaving(false)
     })
   }, [cloud, storage])
 
   const books = library?.books ?? sampleBooks
   const selected = books.find((book) => book.id === selectedId)
+  useWebUpdate(ready && !saving && !storageError && !selected && !editor && !arranging && !isDragging)
   const arrangedItems = useMemo(() => shelfItems(library), [library])
   const movingIndex = arrangedItems.findIndex((item) => item.id === movingId)
   const movingItem = arrangedItems[movingIndex]
@@ -188,6 +197,17 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
       ...current,
       books: current.books.map((item) => item.id === id ? { ...item, coverFacing: !item.coverFacing } : item),
     })
+    setSelectedId(null)
+  }
+
+  function saveReadingDetails(id, details) {
+    const current = currentLibrary.current
+    const book = current?.books.find((item) => item.id === id)
+    if (!book) return
+
+    if (book.exclusiveShelf !== details.exclusiveShelf || book.myRating !== details.myRating) {
+      commit({ ...current, books: current.books.map((item) => item.id === id ? { ...item, ...details } : item) })
+    }
     setSelectedId(null)
   }
 
@@ -363,6 +383,7 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
         <BookDetail
           book={selected}
           onClose={() => setSelectedId(null)}
+          onSaveReading={library ? (details) => saveReadingDetails(selected.id, details) : undefined}
           onEdit={library ? () => setEditor({ book: selected }) : undefined}
           onToggleFacing={library ? () => toggleBookFacing(selected.id) : undefined}
         />

@@ -3,7 +3,7 @@ import { spineColor, spineSize } from '../lib/spine'
 import useBookCover from '../lib/useBookCover'
 
 export default function BookPreview({ book }) {
-  const cover = useBookCover(book, 'L')
+  const { src: cover, onError } = useBookCover(book, 'L')
   const color = spineColor(book.title + book.author)
   const [open, setOpen] = useState(false)
 
@@ -38,7 +38,7 @@ export default function BookPreview({ book }) {
           </div>
           <div className="book-front">
             <div className="book-jacket">
-              {cover ? <img src={cover} alt="" /> : (
+              {cover ? <img src={cover} alt="" onError={onError} /> : (
                 <>
                   <strong>{book.title}</strong>
                   <span>{book.author}</span>
