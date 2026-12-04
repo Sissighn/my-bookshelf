@@ -1,3 +1,5 @@
+import { checkedImageFile, DECO_IMAGE_TYPES, isEmbeddedImage, MAX_EMBEDDED_IMAGE_LENGTH } from './imageFiles'
+
 const asset = (name) => `${import.meta.env?.BASE_URL ?? '/'}deco/${name}.webp`
 
 export const decoCatalog = {
@@ -25,7 +27,6 @@ export const decoCatalog = {
 }
 
 export const customHeights = { small: 110, medium: 202, large: 312 }
-const MAX_IMAGE_LENGTH = 1_600_000
 
 export function decorationAppearance(decoration) {
   return decoration.type === 'custom'
@@ -37,15 +38,14 @@ export function parseDecoration(decoration) {
   if (!decoration || typeof decoration.id !== 'string' || !decoration.id) return null
   if (Object.hasOwn(decoCatalog, decoration.type)) return { id: decoration.id, type: decoration.type }
   if (decoration.type !== 'custom' || typeof decoration.label !== 'string' || !decoration.label.trim() ||
-      !Object.hasOwn(customHeights, decoration.size) || typeof decoration.image !== 'string' ||
-      decoration.image.length > MAX_IMAGE_LENGTH || !/^data:image\/(?:png|webp);base64,/.test(decoration.image)) return null
+      !Object.hasOwn(customHeights, decoration.size) || !isEmbeddedImage(decoration.image, DECO_IMAGE_TYPES)) return null
 
   const { id, type, image, size } = decoration
   return { id, type, image, size, label: decoration.label.trim().slice(0, 80) }
 }
 
 export async function prepareDecorationImage(file) {
-  const url = URL.createObjectURL(file)
+  const url = URL.createObjectURL(await checkedImageFile(file, DECO_IMAGE_TYPES))
   try {
     const image = new Image()
     image.src = url
@@ -84,7 +84,7 @@ export async function prepareDecorationImage(file) {
     trimmed.height = bottom - top + 1
     trimmed.getContext('2d').drawImage(canvas, left, top, trimmed.width, trimmed.height, 0, 0, trimmed.width, trimmed.height)
     const output = trimmed.toDataURL('image/webp', 0.9)
-    if (output.length > MAX_IMAGE_LENGTH) throw new Error('Choose a smaller decoration image.')
+    if (output.length > MAX_EMBEDDED_IMAGE_LENGTH) throw new Error('Choose a smaller decoration image.')
     return output
   } finally {
     URL.revokeObjectURL(url)
