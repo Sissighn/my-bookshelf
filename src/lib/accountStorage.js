@@ -1,5 +1,6 @@
 import { supabase } from './auth'
-import { parseBackup } from './library'
+import { normalizeShelf } from './library'
+import { normalizeProfile } from './profile'
 
 const TABLE = 'bookshelves'
 
@@ -16,7 +17,8 @@ export function createAccountStorage(userId) {
         revision = null
         return null
       }
-      const library = parseBackup(JSON.stringify({ ...data.library, format: 'my-bookshelf', version: 1 }))
+      const library = normalizeShelf(data.library)
+      if (data.library.profile) library.profile = normalizeProfile(data.library.profile)
       revision = data.revision
       return library
     },
