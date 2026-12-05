@@ -7,7 +7,7 @@ import BookDetail from './components/BookDetail'
 import BookEditor from './components/BookEditor'
 import DecoTray from './components/DecoTray'
 import { buildFilters, filterBooks, parseGoodreadsCsv } from './lib/goodreads'
-import { addGoodreadsBooks, exportBackup, moveShelfItem, parseBackup, removeFromLibrary, saveArrangement, shelfItems } from './lib/library'
+import { addGoodreadsBooks, exportBackup, moveShelfItem, readBackup, removeFromLibrary, saveArrangement, shelfItems } from './lib/library'
 import { decorationAppearance } from './lib/decorations'
 import useDecoTouch from './lib/useDecoTouch'
 import useWebUpdate from './lib/useWebUpdate'
@@ -115,7 +115,7 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
     setImportStatus(null)
     try {
       if (/\.json$/i.test(file.name) || file.type === 'application/json') {
-        const backup = parseBackup(await file.text())
+        const backup = await readBackup(file)
         if (shelfItems(currentLibrary.current).length &&
           !window.confirm('Replace your current bookshelf with this backup?')) return
         commit(backup)
