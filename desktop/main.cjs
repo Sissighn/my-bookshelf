@@ -34,7 +34,8 @@ async function serveAsset(request) {
 function registerAction(channel, action) {
   ipcMain.handle(`bookshelf:${channel}`, (event, ...args) => {
     const frame = event.senderFrame
-    if (!frame || frame !== window?.webContents.mainFrame || frame.url !== entry) throw new Error('Untrusted sender')
+    if (!window || event.sender !== window.webContents || !frame ||
+        frame !== window.webContents.mainFrame || frame.url !== entry) throw new Error('Untrusted sender')
     return action(...args)
   })
 }
@@ -51,6 +52,9 @@ function openWindow() {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => {
     if (event.url !== entry) event.preventDefault()
+  })
+  window.webContents.on('will-redirect', (event) => {
+    if (event.isMainFrame && event.url !== entry) event.preventDefault()
   })
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   window.once('ready-to-show', () => window?.show())
