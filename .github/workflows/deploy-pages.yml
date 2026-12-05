@@ -28,6 +28,7 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm audit --audit-level=high
       - run: node scripts/restore-pages-assets.mjs
       - run: npm run lint
       - run: npm run test:unit
