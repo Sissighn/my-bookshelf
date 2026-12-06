@@ -24,3 +24,12 @@ export function importFile(page, name, text) {
   const mimeType = name.endsWith('.json') ? 'application/json' : 'text/csv'
   return page.getByLabel('Import CSV or backup', { exact: true }).setInputFiles({ name, mimeType, buffer: Buffer.from(text) })
 }
+
+export async function openSettings(page) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Settings', exact: true })
+}
+
+export async function chooseSetting(page, name) {
+  await (await openSettings(page)).getByRole('button', { name, exact: true }).click()
+}
