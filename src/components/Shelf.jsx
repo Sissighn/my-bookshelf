@@ -5,22 +5,6 @@ import { decorationAppearance } from '../lib/decorations'
 
 const ROW_HEIGHT = 288
 
-const BOARD = `
-  repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(var(--row-h) - var(--board-h)),
-    var(--board-top, #efe8d9) calc(var(--row-h) - var(--board-h)),
-    var(--board-rim, #e2d9c6) calc(var(--row-h) - 9px * var(--shelf-scale)),
-    var(--board-face, #d3c8b1) calc(var(--row-h) - 5px * var(--shelf-scale)),
-    var(--board-lip, #bcaf94) calc(var(--row-h) - 3px * var(--shelf-scale)),
-    var(--board-base, #a1937a) calc(var(--row-h) - 2px * var(--shelf-scale)),
-    var(--board-shadow, #1c1a1721) calc(var(--row-h) - 1px * var(--shelf-scale)),
-    var(--board-shadow-edge, #1c1a170a) calc(var(--row-h) - 0.5px * var(--shelf-scale)),
-    transparent var(--row-h)
-  )
-`
-
 export default function Shelf({ items, onSelect, movingId, onMove, draggedDeco, onDropDeco, placementOpen, touch }) {
   const [draggedId, setDraggedId] = useState(null)
   const [dropTarget, setDropTarget] = useState(null)
@@ -44,8 +28,8 @@ export default function Shelf({ items, onSelect, movingId, onMove, draggedDeco, 
   return (
     <div className={onMove ? 'pt-2 md:pt-6' : 'pt-2 md:pt-24'}>
       <div
-        style={{ '--base-row-h': `${rowHeight}px`, backgroundImage: BOARD }}
-        className="shelf-rows flex flex-wrap items-end gap-x-px px-3 md:px-10"
+        style={{ '--base-row-h': `${rowHeight}px` }}
+        className="shelf-board shelf-rows flex flex-wrap items-end gap-x-px px-3 md:px-10"
       >
         {items.map((item, index) => {
           const { id, book, decoration } = item
