@@ -125,7 +125,7 @@ export default function AccountSecurity({ onClose }) {
     <Dialog labelId="security-title" onClose={() => {
       if (!busy && !setup) onClose()
     }} className="w-lg p-6 sm:p-9">
-      <h2 id="security-title" className="text-4xl">Account security</h2>
+      <h2 id="security-title" className="pr-12 text-4xl">Account security</h2>
       <p className="mt-3 text-ink-soft">Use an authenticator app to protect your bookshelf with two-step verification.</p>
       {setup && (
         <>
