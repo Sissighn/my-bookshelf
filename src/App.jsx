@@ -17,7 +17,7 @@ import { sampleBooks } from './data/sampleBooks'
 const STORAGE_ERROR = 'This browser could not save your changes. Download a backup before closing the page.'
 const localStorageAdapter = { load: loadLibrary, save: saveLibrary }
 
-export default function App({ storage = localStorageAdapter, accountControls }) {
+export default function App({ storage = localStorageAdapter, accountActions, accountError }) {
   const cloud = storage !== localStorageAdapter
   const [library, setLibrary] = useState(null)
   const currentLibrary = useRef(null)
@@ -81,6 +81,7 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
     }).finally(() => {
       if (pendingSave.current === write) setSaving(false)
     })
+    return write
   }, [cloud, storage])
 
   const books = library?.books ?? sampleBooks
@@ -116,9 +117,10 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
     try {
       if (/\.json$/i.test(file.name) || file.type === 'application/json') {
         const backup = await readBackup(file)
-        if (shelfItems(currentLibrary.current).length &&
+        const previous = currentLibrary.current
+        if (shelfItems(previous).length &&
           !window.confirm('Replace your current bookshelf with this backup?')) return
-        commit(backup)
+        commit(previous?.profile ? { ...backup, profile: previous.profile } : backup)
       } else {
         const { books: parsed } = await parseGoodreadsCsv(file)
         const previous = currentLibrary.current
@@ -179,6 +181,11 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
     setShowDeco(false)
     clearSelection()
     setSelectedId(book.id)
+  }
+
+  function saveProfile(profile) {
+    const current = currentLibrary.current
+    return commit({ books: [], ...current, profile })
   }
 
   function removeBook() {
@@ -268,7 +275,6 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
   return (
     <div className="min-h-full pb-12 md:pb-24">
       <Header
-        count={books.length}
         ready={ready}
         arranging={arranging}
         onArrange={arranging || arrangedItems.length > 1 ? toggleArrangement : undefined}
@@ -277,7 +283,9 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
         onAdd={() => setEditor({ book: null })}
         onImport={() => inputRef.current?.click()}
         onExport={library ? () => exportBackup(library) : undefined}
-        accountControls={accountControls}
+        accountActions={accountActions}
+        profile={library?.profile}
+        onSaveProfile={saveProfile}
       />
 
       <input
@@ -293,9 +301,9 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
         }}
       />
 
-      {(error || storageError) && (
+      {(error || storageError || accountError) && (
         <p role="alert" className="mx-auto mb-5 max-w-lg px-6 text-center text-lg text-danger">
-          {[error, storageError].filter(Boolean).join(' ')}
+          {[error, storageError, accountError].filter(Boolean).join(' ')}
         </p>
       )}
       {cloud && storageError && (
@@ -356,10 +364,8 @@ export default function App({ storage = localStorageAdapter, accountControls }) 
         <>
           <SearchBar value={query} onChange={setQuery} />
           <FilterChips filters={filters} activeId={filter.id} onChange={setActiveFilter} />
-          <p className="label-caps mt-3 px-4 text-center text-ink-soft md:mt-8 md:px-6">
-            {visible.length === books.length
-              ? `${books.length} shown`
-              : `${visible.length} of ${books.length} shown`}
+          <p aria-live="polite" className="label-caps mt-3 px-4 text-center text-ink-soft md:mt-8 md:px-6">
+            {visible.length} {visible.length === 1 ? 'Volume' : 'Volumes'}
           </p>
         </>
       ))}
