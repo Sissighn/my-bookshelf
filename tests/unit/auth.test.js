@@ -68,6 +68,19 @@ test('clears credentials from the URL and exchanges a web Google code once', asy
   expect(auth.exchangeCodeForSession).toHaveBeenCalledExactlyOnceWith('one-time')
 })
 
+test.each([
+  '?keep=yes#access_token=legacy&refresh_token=legacy',
+  '?keep=yes&provider_token=legacy',
+  '?keep=yes&code=one&code=two',
+  '?keep=yes#token_hash=incomplete',
+])('scrubs incomplete or unsupported auth responses without exchanging credentials', async (callback) => {
+  window.location = new URL(`http://localhost:5173/${callback}`)
+  const { initializeAuth } = await import('../../src/lib/auth.js')
+  expect(await initializeAuth()).toMatchObject({ session: null, notice: expect.any(String) })
+  expect(history.replaceState.mock.calls[0][2].href).toBe('http://localhost:5173/?keep=yes')
+  expect(auth.exchangeCodeForSession).not.toHaveBeenCalled()
+})
+
 test('keeps recovery gated while verifying, then clears the marker when finished', async () => {
   window.location = new URL('http://localhost:5173/?auth_action=recover#token_hash=one-time')
   const { initializeAuth, verifyEmailLink, hasRecoverySession, clearRecovery } = await import('../../src/lib/auth.js')
